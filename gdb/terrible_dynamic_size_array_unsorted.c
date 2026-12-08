@@ -16,7 +16,9 @@ void clear(struct int_array* arr) {
 
 void destr(struct int_array* arr) {
 	free(arr->data);
+	arr->data = NULL; // don't leave a dangling pointer behind
 	arr->count = 0;
+	arr->capacity = 0;
 }
 
 void print_array(struct int_array* arr) {
@@ -75,7 +77,9 @@ int remove_elem(struct int_array* arr,  int target) {
 
 		return FALSE;
 
-	arr->data[i] = arr->data[arr->count];
+	// Move the LAST element into the hole. The last element is at count - 1;
+	// data[count] is one past the end of the array.
+	arr->data[i] = arr->data[arr->count - 1];
 
 	arr->count--;
 	

@@ -10,6 +10,12 @@ _start:
 	ldr x0, =msg
 	bl printf
 	mov x0, #0
+	// Flush printf's buffer first: the raw exit syscall skips it, so
+	// output was lost whenever stdout was not a terminal
+	mov x19, x0
+	mov x0, #0
+	bl fflush
+	mov x0, x19
 	mov w8, #93
 	SVC #0
 maxVal:

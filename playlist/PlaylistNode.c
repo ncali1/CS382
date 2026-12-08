@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "PlaylistNode.h"
 
@@ -13,7 +14,7 @@ void PrintPlaylistNode(PlaylistNode* thisnode){
     printf("Unique ID: %s\n", thisnode->uniqueID);
     printf("Song Name: %s\n", thisnode->songName);
     printf("Artist Name: %s\n", thisnode->artistName);
-    printf("Song Length (in seconds) %d", thisnode->songLength);
+    printf("Song Length (in seconds): %d\n\n", thisnode->songLength);
 }
 
 

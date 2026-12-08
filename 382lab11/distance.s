@@ -37,33 +37,28 @@ loop2:
     fsub D26, D23, D20                      //y[i] - y[j]
     fmul D26, D26, D26                      //(y[i] - y[j])^2 
     fadd D29, D25, D26                      //d = (x[i] - x[j])^2 + (y[i] - y[j])^2 
-    fcmp D29, D27 
-    b.lt L1 
-    fmov D27, D29 
-    fmov D11, D22 
-    fmov D12, D23 
-    fmov D13, D19 
-    fmov D14, D20                         //if (d > max)
-L2:
-    fcmp D29, D28 
+    // Check max and min independently, then move to the next j exactly once.
+    // (The old branches could fall through L2 into L1 and increment j twice,
+    // skipping a pair - e.g. pair (0, 2) was never compared.)
+    fcmp D29, D27
+    b.le check_min                          //if (d > max)
+    fmov D27, D29
+    fmov D11, D22
+    fmov D12, D23
+    fmov D13, D19
+    fmov D14, D20
+check_min:
+    fcmp D29, D28
+    b.ge next_j                             //if (d < min)
+    fmov D28, D29
+    fmov D15, D22
+    fmov D16, D23
+    fmov D17, D19
+    fmov D18, D20
+next_j:
     add X23, X23, #1
-    b.ge loop2 
-    fmov D28, D29 
-    fmov D15, D22 
-    fmov D16, D23 
-    fmov D17, D19 
-    fmov D18, D20 
-    
-L1:
-    fcmp D29, D28 
-    b.gt L2 
-    fmov D28, D29 
-    fmov D15, D22 
-    fmov D16, D23 
-    fmov D17, D19 
-    fmov D18, D20                           //if(d < min)
-    b L2
-    
+    b loop2
+
 exit:
     br lr
     
@@ -81,6 +76,12 @@ print:
     fmov D3, D12
     bl printf                               //largest
     mov   X0, #0
+    // Flush printf's buffer first: the raw exit syscall skips it, so
+    // output was lost whenever stdout was not a terminal
+    mov x19, x0
+    mov x0, #0
+    bl fflush
+    mov x0, x19
     mov   W8, #93
     SVC   #0  
     
