@@ -13,81 +13,88 @@ void PrintMenu(char playlistTitle[]) {
 }
 
 
+// Removes the trailing newline that fgets keeps
+static void TrimNewline(char str[]) {
+	str[strcspn(str, "\n")] = '\0';
+}
+
 PlaylistNode* ExecuteMenu(char option, char playlistTitle[], PlaylistNode* headNode) {   
 	char uniqueID[50];    	
 	char songName[50];
 	char artistName[50];
-    int songLength;
-	PlaylistNode* tail = NULL;
-	PlaylistNode* newNode = (PlaylistNode*)malloc(sizeof(PlaylistNode));
+	int songLength = 0;
 	PlaylistNode* currentNode = headNode;		
-	PlaylistNode* previousNode;
+	PlaylistNode* previousNode = NULL;
 
-	
 	switch (option) {      
-		case 'a':         
+		case 'a': {
 			/* Add a song */  		
-
 			printf("ADD SONG\n");
-			getchar();
-
+			getchar(); // consume the newline left by scanf(" %c")
 			printf("Enter song's unique ID:\n");
 			fgets(uniqueID, 50, stdin);
-			//uniqueID[strlen(uniqueID) - 1] = '\0';
-
+			TrimNewline(uniqueID);
 			printf("Enter song's name:\n");
 			fgets(songName, 50, stdin);
-			//songName[strlen(songName) - 1] = '\0';
-
+			TrimNewline(songName);
 			printf("Enter artist's name:\n");
 			fgets(artistName, 50, stdin);
-			//artistName[strlen(artistName) - 1] = '\0';
+			TrimNewline(artistName);
+			printf("Enter song's length (in seconds):\n");
+			if (scanf("%d", &songLength) != 1) {
+				songLength = 0;
+			}
+			printf("\n");
 
-			printf("Enter song's length (in seconds):");
-			scanf("%d" , &songLength);  
-			printf("\n\n");
-		
+			// Allocate the node only when adding (it used to be allocated on
+			// every menu choice and leaked), and actually store the song in it
+			PlaylistNode* newNode = (PlaylistNode*)malloc(sizeof(PlaylistNode));
+			if (newNode == NULL) {
+				fprintf(stderr, "Error: Out of memory.\n");
+				return headNode;
+			}
+			SetPlaylistNode(newNode, uniqueID, songName, artistName, songLength);
+			newNode->nextNodePtr = NULL;
+
 			if (headNode == NULL){
 				headNode = newNode;
-				//tail = newNode;
 			}else{
+				// Walk to the last node and append (tail used to be NULL here)
+				PlaylistNode* tail = headNode;
+				while (GetNextPlaylistNode(tail) != NULL) {
+					tail = GetNextPlaylistNode(tail);
+				}
 				tail->nextNodePtr = newNode;
-
 			}
-			return headNode;
-			break;      
-
+			break;
+		}
 		case 'r':         
 			/* Remove a song */         
 			printf("REMOVE SONG\n");
-			printf("Enter song's unique ID: \n");
+			getchar(); // consume the newline left by scanf(" %c")
+			printf("Enter song's unique ID:\n");
 			fgets(uniqueID, 50, stdin);
-			fgets(songName, 50, stdin);
+			TrimNewline(uniqueID);
 
-			printf("\"%s removed\"");
-
-			if (strcmp(GetNextPLaylistNode(headNode), NULL)){
-				headNode->nextNodePtr = currentNode;
-				headNode = previousNode;
-			}else{
-				while (currentNode != NULL && currentNode->nextNodePtr != NULL){
-					if (currentNode->uniqueID == uniqueID){
-						previousNode->nextNodePtr = currentNode->nextNodePtr;
-						free(currentNode);
-					}else{
-						previousNode = currentNode;
-						currentNode = currentNode->nextNodePtr;
-					}
-				}
+			// Compare the ID text with strcmp (== compared the array addresses)
+			while (currentNode != NULL && strcmp(currentNode->uniqueID, uniqueID) != 0) {
+				previousNode = currentNode;
+				currentNode = GetNextPlaylistNode(currentNode);
 			}
-
-
-
-
+			if (currentNode == NULL) {
+				printf("Song with ID \"%s\" not found.\n\n", uniqueID);
+				break;
+			}
+			if (previousNode == NULL) {
+				headNode = GetNextPlaylistNode(currentNode); // removing the first song
+			} else {
+				previousNode->nextNodePtr = GetNextPlaylistNode(currentNode);
+			}
+			printf("\"%s\" removed.\n\n", currentNode->songName);
+			free(currentNode);
 			break;      
 		case 'o':     
 			/* Print all songs in the list */   
-			getchar();
 			printf("%s - OUTPUT FULL PLAYLIST\n", playlistTitle);      
 			if (headNode == NULL){
 				printf("Playlist is empty\n\n");
@@ -97,15 +104,13 @@ PlaylistNode* ExecuteMenu(char option, char playlistTitle[], PlaylistNode* headN
 					printf("%d.\n", track);
 					PrintPlaylistNode(currentNode);
 					track++;
-					currentNode = currentNode->nextNodePtr;
+					currentNode = GetNextPlaylistNode(currentNode);
 				}
 			}
 			break;   
 	}
 	return headNode;
 }
-
-
 
 int main(void) {   
 	// Prompt user for playlist title   
@@ -115,19 +120,27 @@ int main(void) {
 	printf("Enter playlist's title:\n");   
 	fgets(playlistTitle, 50, stdin);   
 	printf("\n");   
-	// Eliminate end-of-line char   
-	playlistTitle[strlen(playlistTitle) - 1] = '\0';   
+	// Eliminate end-of-line char (safe even if there is none)
+	playlistTitle[strcspn(playlistTitle, "\n")] = '\0';
 
 	// Output play list menu options   
 	PrintMenu(playlistTitle);   
 
 	while(menuOp != 'q') {      
 		printf("Choose an option:\n");      
-		scanf(" %c", &menuOp);      
+		if (scanf(" %c", &menuOp) != 1) {
+			break; // end of input
+		}
 		if (menuOp == 'a' || menuOp == 'r' || menuOp == 'o') {         
 			headNode = ExecuteMenu(menuOp, playlistTitle, headNode);         
 			PrintMenu(playlistTitle);      
 		}   
+	}
+	// Free every song before exiting
+	while (headNode != NULL) {
+		PlaylistNode* next = GetNextPlaylistNode(headNode);
+		free(headNode);
+		headNode = next;
 	}
 	return 0;
 }   

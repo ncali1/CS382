@@ -28,6 +28,12 @@ B L2
 L2:
 BL printf
 mov x0, #0
+// Flush printf's buffer first: the raw exit syscall skips it, so
+// output was lost whenever stdout was not a terminal
+mov x19, x0
+mov x0, #0
+bl fflush
+mov x0, x19
 mov w8, #93
 SVC #0
 
@@ -35,6 +41,6 @@ SVC #0
 .data
 a: .quad 9
 b: .quad 5
-message: .ascii "Value of c: %d\n"
+message: .ascii "Value of c: %d\n\0"   // needs the \0: printf reads until it finds one
 
 .end

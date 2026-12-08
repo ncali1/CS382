@@ -1,0 +1,4 @@
+# Build output (rebuild with make / compile.sh)
+a.out
+*.o
+*.so
